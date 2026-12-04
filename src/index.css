@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --arena-bg: #09090b;
+  --arena-surface: #111113;
+  --arena-elevated: #18181b;
+  --arena-border: rgba(255, 255, 255, 0.08);
+  --arena-turf: #10b981;
+  --arena-seat-free: #2563eb;
+  --arena-seat-taken: #52525b;
+  --arena-seat-selected: #ffffff;
+  --arena-seat-hover: #3b82f6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--arena-bg);
+  color: #f4f4f5;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(9, 9, 11, 0.7);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(161, 161, 170, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(161, 161, 170, 0.45);
+}
+
+/* Range input styling */
+input[type='range'] {
+  accent-color: #e4e4e7;
+}
