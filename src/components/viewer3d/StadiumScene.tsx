@@ -1426,10 +1426,12 @@ function SeatSectionInstancedMesh({
     };
   }, [batch, registerBatchMesh, selectedSeatIdRef]);
 
+  // Material is a prop, not a constructor arg, so switching quality never rebuilds the mesh
   return (
     <instancedMesh
       ref={meshRef}
-      args={[seatGeo, seatMat, Math.max(1, batch.seats.length)]}
+      args={[seatGeo, undefined, Math.max(1, batch.seats.length)]}
+      material={seatMat}
       frustumCulled={true}
       onPointerDown={onPointerDown}
       onPointerMove={(e) => onPointerMove(e, batch)}
@@ -1570,7 +1572,8 @@ export function StadiumScene({
   const netTexture = useMemo(() => createGoalNetTexture(), []);
   const trackTexture = useMemo(() => createRunningTrackTexture(), []);
   const seatGeo = useMemo(() => createSeatGeometry(), []);
-  const seatMat = useMemo(
+  // PBR seats for normal quality; cheaper Lambert shading for 60k instances in low quality
+  const seatMatHigh = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
         color: '#ffffff',
@@ -1579,6 +1582,11 @@ export function StadiumScene({
       }),
     []
   );
+  const seatMatLow = useMemo(
+    () => new THREE.MeshLambertMaterial({ color: '#ffffff' }),
+    []
+  );
+  const seatMat = isLowQuality ? seatMatLow : seatMatHigh;
 
   useEffect(() => {
     return () => {
@@ -1590,7 +1598,8 @@ export function StadiumScene({
       netTexture.dispose();
       trackTexture.dispose();
       seatGeo.dispose();
-      seatMat.dispose();
+      seatMatHigh.dispose();
+      seatMatLow.dispose();
       document.body.style.cursor = 'auto';
     };
   }, [
@@ -1602,7 +1611,8 @@ export function StadiumScene({
     netTexture,
     trackTexture,
     seatGeo,
-    seatMat,
+    seatMatHigh,
+    seatMatLow,
   ]);
 
   useEffect(() => {
@@ -2057,7 +2067,7 @@ export function StadiumScene({
         <meshLambertMaterial color="#e2e8f0" />
       </mesh>
       <mesh geometry={archMeshes.aisleRailGeo} castShadow={shadowsEnabled} raycast={NOOP_RAYCAST}>
-        <meshStandardMaterial color="#aebdcb" roughness={0.28} metalness={0.72} />
+        <meshStandardMaterial color="#aebdcb" roughness={0.4} metalness={0.35} />
       </mesh>
 
       {/* Warm Golden-Orange VIP Skybox Ribbon */}
@@ -2093,8 +2103,8 @@ export function StadiumScene({
         >
           <meshStandardMaterial
             color="#172334"
-            roughness={0.48}
-            metalness={0.5}
+            roughness={0.6}
+            metalness={0.2}
             side={THREE.DoubleSide}
           />
         </mesh>
@@ -2143,7 +2153,7 @@ export function StadiumScene({
         />
       </mesh>
 
-      {/* Sector-Batched Frustum-Culled InstancedMeshes (24 tris/seat, Lambert material) */}
+      {/* Sector-Batched Frustum-Culled InstancedMeshes (24 tris/seat, Standard material, Lambert in low quality) */}
       {sectionBatches.map((batch) => (
         <SeatSectionInstancedMesh
           key={`${batch.batchKey}-${batch.seats.length}`}

@@ -16,16 +16,15 @@ export interface DevicePerformanceHints {
 
 /**
  * Keep pixel-heavy views inside a predictable memory and fill-rate budget.
- * Browsers that do not expose hardware hints safely fall back to viewport size.
+ * Browsers that do not expose hardware hints (Safari/iOS) get the normal budget;
+ * the runtime FPS guard still degrades quality there when frames drop.
  */
-export function getDevicePerformanceHints(
-  isMobile = detectIsMobileDevice()
-): DevicePerformanceHints {
+export function getDevicePerformanceHints(): DevicePerformanceHints {
   if (typeof navigator === 'undefined') {
     return {
-      isLowPower: isMobile,
-      maxPixelRatio: isMobile ? 1.15 : 1.5,
-      offscreenCanvasSize: isMobile ? 1280 : 2048,
+      isLowPower: false,
+      maxPixelRatio: 1.75,
+      offscreenCanvasSize: 2048,
     };
   }
 
@@ -34,17 +33,21 @@ export function getDevicePerformanceHints(
     hardwareConcurrency?: number;
     connection?: { saveData?: boolean };
   };
-  const constrainedMemory =
-    typeof device.deviceMemory === 'number' && device.deviceMemory <= 4;
-  const limitedCores =
-    typeof device.hardwareConcurrency === 'number' && device.hardwareConcurrency <= 4;
+  const memory = typeof device.deviceMemory === 'number' ? device.deviceMemory : null;
+  const cores =
+    typeof device.hardwareConcurrency === 'number' ? device.hardwareConcurrency : null;
   const saveData = device.connection?.saveData === true;
-  const isLowPower = isMobile || constrainedMemory || limitedCores || saveData;
+  // Only clear hardware signals count: a phone or touch laptop alone is not "weak".
+  const isLowPower =
+    saveData ||
+    (memory !== null && memory <= 2) ||
+    (cores !== null && cores <= 2) ||
+    (memory !== null && cores !== null && memory <= 4 && cores <= 4);
 
   return {
     isLowPower,
-    maxPixelRatio: isMobile ? 1.15 : isLowPower ? 1.35 : 1.75,
-    offscreenCanvasSize: isMobile || isLowPower ? 1280 : 2048,
+    maxPixelRatio: isLowPower ? 1.25 : 1.75,
+    offscreenCanvasSize: isLowPower ? 1280 : 2048,
   };
 }
 

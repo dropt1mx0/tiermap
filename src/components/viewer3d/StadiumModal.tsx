@@ -218,7 +218,7 @@ export function StadiumModal() {
   const [checkoutDone, setCheckoutDone] = useState(false);
   const [isSceneReady, setIsSceneReady] = useState(false);
 
-  const deviceHints = getDevicePerformanceHints(isMobile);
+  const deviceHints = getDevicePerformanceHints();
   const autoLowQuality =
     qualityMode === 'auto' && (autoDegraded || deviceHints.isLowPower);
   const isLowQuality = qualityMode === 'low' || autoLowQuality;
@@ -226,14 +226,12 @@ export function StadiumModal() {
     qualityMode === 'low'
       ? 0.75
       : autoLowQuality
-        ? 0.82
+        ? 0.85
         : qualityMode === 'high'
           ? isMobile
-            ? [0.9, 1.25]
+            ? [1, 1.35]
             : [1, 1.5]
-          : isMobile
-            ? [0.75, 1.05]
-            : [0.9, 1.35];
+          : [0.85, 1.25];
 
   const selectedSeat = selectedSeatId ? seatMap.get(selectedSeatId) ?? null : null;
   const billing = selectedSeat ? calculateTicketBilling(selectedSeat.price) : null;
@@ -289,16 +287,16 @@ export function StadiumModal() {
           className="touch-none"
           style={{ touchAction: 'none' }}
           frameloop="demand"
-          shadows={isLowQuality ? false : { type: THREE.PCFSoftShadowMap }}
+          shadows={{ type: THREE.PCFShadowMap }}
           dpr={effectiveDpr}
           camera={{ fov: 75, near: 0.15, far: 750, position: [0, 5, -45] }}
           onCreated={({ invalidate }) => {
             invalidate();
           }}
           gl={{
-            antialias: !isMobile,
-            powerPreference:
-              deviceHints.isLowPower || isLowQuality ? 'low-power' : 'high-performance',
+            // WebGL context options apply only once, at context creation
+            antialias: !isMobile && !deviceHints.isLowPower,
+            powerPreference: deviceHints.isLowPower ? 'low-power' : 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 0.9,
           }}
