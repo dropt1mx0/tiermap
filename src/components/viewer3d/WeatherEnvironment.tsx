@@ -79,7 +79,8 @@ function getPointRainCeilingY(
 
 const NOOP_RAYCAST = () => null;
 const RAIN_COUNT = 2200;
-const RAIN_COUNT_MOBILE = 733;
+const RAIN_COUNT_MOBILE = 480;
+const RAIN_COUNT_LOW_QUALITY = 320;
 const RAIN_SPREAD_X = 210;
 const RAIN_SPREAD_Z = 170;
 const RAIN_TOP_Y = 56;
@@ -118,14 +119,20 @@ function RainSystem({
   params,
   visible,
   isMobile,
+  isLowQuality,
 }: {
   config: StadiumConfig;
   params: BowlGeometryParams;
   visible: boolean;
   isMobile: boolean;
+  isLowQuality: boolean;
 }) {
   const { invalidate } = useThree();
-  const activeCount = isMobile ? RAIN_COUNT_MOBILE : RAIN_COUNT;
+  const activeCount = isLowQuality
+    ? RAIN_COUNT_LOW_QUALITY
+    : isMobile
+      ? RAIN_COUNT_MOBILE
+      : RAIN_COUNT;
 
   const rainTexture = useMemo(() => {
     const canvas = document.createElement('canvas');
@@ -659,6 +666,7 @@ export function WeatherEnvironment({
         params={params}
         visible={is3DModalOpen && cameraViewMode === 'seat' && weather === 'rain'}
         isMobile={isMobile}
+        isLowQuality={isLowQuality}
       />
     </>
   );

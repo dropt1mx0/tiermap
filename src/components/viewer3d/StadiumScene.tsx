@@ -181,7 +181,7 @@ function createPitchTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Neutral high-value concrete grain/joint mask multiplied by dark graphite #181c24 material color.
+ * Neutral, repeatable concrete grain/joint mask under the graphite PBR material.
  */
 function createConcreteTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -191,10 +191,15 @@ function createConcreteTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#e2e8f0';
   ctx.fillRect(0, 0, 512, 512);
 
+  let seed = 24681357;
   for (let i = 0; i < 6500; i++) {
+    seed = (seed * 1664525 + 1013904223) | 0;
+    const x = ((seed >>> 0) / 0x100000000) * 512;
+    seed = (seed * 1664525 + 1013904223) | 0;
+    const y = ((seed >>> 0) / 0x100000000) * 512;
     ctx.fillStyle =
       i % 2 === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.16)';
-    ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+    ctx.fillRect(x, y, 2, 2);
   }
 
   ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
@@ -1421,10 +1426,12 @@ function SeatSectionInstancedMesh({
     };
   }, [batch, registerBatchMesh, selectedSeatIdRef]);
 
+  // Material is a prop, not a constructor arg, so switching quality never rebuilds the mesh
   return (
     <instancedMesh
       ref={meshRef}
-      args={[seatGeo, seatMat, Math.max(1, batch.seats.length)]}
+      args={[seatGeo, undefined, Math.max(1, batch.seats.length)]}
+      material={seatMat}
       frustumCulled={true}
       onPointerDown={onPointerDown}
       onPointerMove={(e) => onPointerMove(e, batch)}
@@ -1565,13 +1572,21 @@ export function StadiumScene({
   const netTexture = useMemo(() => createGoalNetTexture(), []);
   const trackTexture = useMemo(() => createRunningTrackTexture(), []);
   const seatGeo = useMemo(() => createSeatGeometry(), []);
-  const seatMat = useMemo(
+  // PBR seats for normal quality; cheaper Lambert shading for 60k instances in low quality
+  const seatMatHigh = useMemo(
     () =>
-      new THREE.MeshLambertMaterial({
+      new THREE.MeshStandardMaterial({
         color: '#ffffff',
+        roughness: 0.68,
+        metalness: 0.04,
       }),
     []
   );
+  const seatMatLow = useMemo(
+    () => new THREE.MeshLambertMaterial({ color: '#ffffff' }),
+    []
+  );
+  const seatMat = isLowQuality ? seatMatLow : seatMatHigh;
 
   useEffect(() => {
     return () => {
@@ -1583,7 +1598,8 @@ export function StadiumScene({
       netTexture.dispose();
       trackTexture.dispose();
       seatGeo.dispose();
-      seatMat.dispose();
+      seatMatHigh.dispose();
+      seatMatLow.dispose();
       document.body.style.cursor = 'auto';
     };
   }, [
@@ -1595,7 +1611,8 @@ export function StadiumScene({
     netTexture,
     trackTexture,
     seatGeo,
-    seatMat,
+    seatMatHigh,
+    seatMatLow,
   ]);
 
   useEffect(() => {
@@ -2029,16 +2046,18 @@ export function StadiumScene({
         visible={showRoof}
       />
 
-      {/* Dark Graphite Concrete Closed Stadium Bowl (#181c24, lightweight Lambert) */}
+      {/* Textured graphite concrete bowl with physically based surface response */}
       <mesh
         geometry={archMeshes.standsGeo}
         castShadow={shadowsEnabled}
         receiveShadow={shadowsEnabled}
         raycast={NOOP_RAYCAST}
       >
-        <meshLambertMaterial
-          color="#181c24"
+        <meshStandardMaterial
+          color="#252b35"
           map={concreteTexture}
+          roughness={0.88}
+          metalness={0.04}
           side={THREE.DoubleSide}
         />
       </mesh>
@@ -2048,7 +2067,7 @@ export function StadiumScene({
         <meshLambertMaterial color="#e2e8f0" />
       </mesh>
       <mesh geometry={archMeshes.aisleRailGeo} castShadow={shadowsEnabled} raycast={NOOP_RAYCAST}>
-        <meshLambertMaterial color="#94a3b8" />
+        <meshStandardMaterial color="#aebdcb" roughness={0.4} metalness={0.35} />
       </mesh>
 
       {/* Warm Golden-Orange VIP Skybox Ribbon */}
@@ -2082,8 +2101,10 @@ export function StadiumScene({
           receiveShadow={shadowsEnabled}
           raycast={NOOP_RAYCAST}
         >
-          <meshLambertMaterial
-            color="#0f172a"
+          <meshStandardMaterial
+            color="#172334"
+            roughness={0.6}
+            metalness={0.2}
             side={THREE.DoubleSide}
           />
         </mesh>
@@ -2132,7 +2153,7 @@ export function StadiumScene({
         />
       </mesh>
 
-      {/* Sector-Batched Frustum-Culled InstancedMeshes (24 tris/seat, Lambert material) */}
+      {/* Sector-Batched Frustum-Culled InstancedMeshes (24 tris/seat, Standard material, Lambert in low quality) */}
       {sectionBatches.map((batch) => (
         <SeatSectionInstancedMesh
           key={`${batch.batchKey}-${batch.seats.length}`}

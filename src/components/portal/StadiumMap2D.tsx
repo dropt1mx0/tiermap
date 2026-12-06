@@ -7,6 +7,7 @@ import type {
   SectorId,
   StadiumConfig,
 } from '../../types/stadium';
+import { getDevicePerformanceHints } from '../../utils/device';
 import {
   buildBowlPerimeterPoints,
   formatUsd,
@@ -31,7 +32,6 @@ interface StadiumMap2DProps {
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 7.5;
 const CELL_SIZE = 2;
-const OFFSCREEN_MAX_DIM = 2048;
 
 function getSeatColor(seat: SeatData, isSectorActive: boolean): string {
   if (!seat.isAvailable) {
@@ -453,11 +453,13 @@ export function StadiumMap2D({
     ]
   );
 
-  // Pre-render full stadium + all seats into Offscreen Canvas cache for 60 FPS pan/zoom
+  // Pre-render full stadium + all seats into a device-sized canvas cache for smooth pan/zoom
+  const offscreenMaxDimension = getDevicePerformanceHints().offscreenCanvasSize;
   const cachedBowlCanvas = useMemo(() => {
+    const maxDimension = offscreenMaxDimension;
     const aspect = worldBounds.width / worldBounds.height;
-    const cw = aspect >= 1 ? OFFSCREEN_MAX_DIM : Math.round(OFFSCREEN_MAX_DIM * aspect);
-    const ch = aspect >= 1 ? Math.round(OFFSCREEN_MAX_DIM / aspect) : OFFSCREEN_MAX_DIM;
+    const cw = aspect >= 1 ? maxDimension : Math.round(maxDimension * aspect);
+    const ch = aspect >= 1 ? Math.round(maxDimension / aspect) : maxDimension;
     const offCanvas = document.createElement('canvas');
     offCanvas.width = cw;
     offCanvas.height = ch;
@@ -471,7 +473,7 @@ export function StadiumMap2D({
       octx.restore();
     }
     return { canvas: offCanvas, worldWidth: worldBounds.width, worldHeight: worldBounds.height };
-  }, [drawStaticBowlLayer, worldBounds]);
+  }, [drawStaticBowlLayer, offscreenMaxDimension, worldBounds]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -587,7 +589,10 @@ export function StadiumMap2D({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    const dpr = Math.min(
+      window.devicePixelRatio || 1,
+      getDevicePerformanceHints().maxPixelRatio
+    );
     const targetW = Math.round(size.width * dpr);
     const targetH = Math.round(size.height * dpr);
     if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -865,6 +870,7 @@ export function StadiumMap2D({
           setHoveredSeat(null);
         }}
         onDoubleClick={handleDoubleClick}
+        style={{ touchAction: 'none' }}
         className={`w-full h-full block touch-none ${
           hoveredSeat?.isAvailable
             ? 'cursor-pointer'

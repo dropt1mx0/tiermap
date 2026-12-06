@@ -32,7 +32,7 @@ import {
   calculateTicketBilling,
   formatUsd,
 } from '../../utils/stadiumGenerator';
-import { useIsMobile } from '../../utils/device';
+import { getDevicePerformanceHints, useIsMobile } from '../../utils/device';
 import { subscribeSeatHover, type SeatHoverPayload } from '../../utils/hoverBus';
 import { Stadium3DSkeleton } from './Stadium3DSkeleton';
 import { StadiumScene } from './StadiumScene';
@@ -218,11 +218,20 @@ export function StadiumModal() {
   const [checkoutDone, setCheckoutDone] = useState(false);
   const [isSceneReady, setIsSceneReady] = useState(false);
 
-  const isLowQuality =
-    qualityMode === 'low' || (qualityMode === 'auto' && autoDegraded);
-  const effectiveDpr: number | [number, number] = isLowQuality
-    ? 0.85
-    : [0.85, 1.25];
+  const deviceHints = getDevicePerformanceHints();
+  const autoLowQuality =
+    qualityMode === 'auto' && (autoDegraded || deviceHints.isLowPower);
+  const isLowQuality = qualityMode === 'low' || autoLowQuality;
+  const effectiveDpr: number | [number, number] =
+    qualityMode === 'low'
+      ? 0.75
+      : autoLowQuality
+        ? 0.85
+        : qualityMode === 'high'
+          ? isMobile
+            ? [1, 1.35]
+            : [1, 1.5]
+          : [0.85, 1.25];
 
   const selectedSeat = selectedSeatId ? seatMap.get(selectedSeatId) ?? null : null;
   const billing = selectedSeat ? calculateTicketBilling(selectedSeat.price) : null;
@@ -285,8 +294,9 @@ export function StadiumModal() {
             invalidate();
           }}
           gl={{
-            antialias: false,
-            powerPreference: 'high-performance',
+            // WebGL context options apply only once, at context creation
+            antialias: !isMobile && !deviceHints.isLowPower,
+            powerPreference: deviceHints.isLowPower ? 'low-power' : 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 0.9,
           }}
@@ -512,7 +522,7 @@ export function StadiumModal() {
                           : 'text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
-                      {active && item.id === 'auto' && autoDegraded && (
+                      {active && item.id === 'auto' && autoLowQuality && (
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
                       )}
                       {item.label}
